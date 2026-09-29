@@ -68,15 +68,12 @@ func (kv *KVStore) Delete(key string) {
 func main() {
 	kv := NewKVStore()
 	op := NewOperation(PutOperation, "name", "arnav")
-
 	kv.ApplyOperation(*op)
-
 	op = NewOperation(GetOperation, "name", "")
 	kv.ApplyOperation(*op)
 	op = NewOperation(DeleteOperation, "name", "")
 	kv.ApplyOperation(*op)
 	op = NewOperation(GetOperation, "name", "")
 	kv.ApplyOperation(*op)
-	kv.Put("name", "arnav")
 
 }
