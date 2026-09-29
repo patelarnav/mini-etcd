@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"bufio"
 )
 
 func main(){
@@ -22,13 +23,15 @@ func main(){
 
 	fmt.Println("Client connected:", conn.RemoteAddr())
 
-	buffer := make([]byte, 1024)
-	for{
-		n, err := conn.Read(buffer)
-		if err != nil {
-			panic(err)
-		}
-		fmt.Println("Read",string(buffer[:n]))
+	scanner := bufio.NewScanner(conn)
+
+	for scanner.Scan(){
+		request := scanner.Text()
+		fmt.Println("received",request)
+	}
+
+	if err := scanner.Err(); err != nil{
+		panic(err)
 	}
 
 }
