@@ -23,10 +23,12 @@ func main(){
 	fmt.Println("Client connected:", conn.RemoteAddr())
 
 	buffer := make([]byte, 1024)
-	n, err := conn.Read(buffer)
-
-	if err != nil {
-		panic(err)
+	for{
+		n, err := conn.Read(buffer)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println("Read",string(buffer[:n]))
 	}
-	fmt.Println("Read",string(buffer[:n]))
+
 }
