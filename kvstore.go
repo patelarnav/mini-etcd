@@ -1,8 +1,5 @@
 package main
 
-import (
-	"fmt"
-)
 
 type OperationType int
 
@@ -50,34 +47,3 @@ func (kv *KVStore) Delete(key string) {
 	delete(kv.store, key)
 }
 
-func main() {
-	kv := NewKVStore()
-	// op := NewOperation(PutOperation, "name", "arnav")
-
-	op := Operation{
-		Type: PutOperation,
-		Key: "name",
-		Value: "arnav",
-	}
-	kv.ApplyOperation(op)
-
-	value, ok := kv.Get("name")
-	if ok{
-		fmt.Println(value)
-	}else{
-		fmt.Println("key does not exist")
-	}
-	op = Operation{
-		Type: DeleteOperation,
-		Key: "name",
-		Value: "",
-	}
-	kv.ApplyOperation(op)
-
-	value, ok = kv.Get("name")
-	if ok{
-		fmt.Println(value)
-	}else{
-		fmt.Println("key does not exist")
-	}
-}
