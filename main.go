@@ -8,7 +8,6 @@ type OperationType int
 
 const(
 	PutOperation OperationType = iota
-	GetOperation
 	DeleteOperation
 )
 
@@ -18,13 +17,6 @@ type Operation struct {
 	Value string
 }
 
-func NewOperation(opType OperationType, key string, value string) *Operation {
-	return &Operation{
-		Type: opType,
-		Key: key,
-		Value: value,
-	}
-}
 
 type KVStore struct {
 	store map[string]string
@@ -40,13 +32,6 @@ func (kv *KVStore) ApplyOperation(op Operation){
 	switch op.Type {
 	case PutOperation:
 		kv.Put(op.Key, op.Value)
-	case GetOperation:
-		value, ok := kv.Get(op.Key)
-		if ok{
-			fmt.Println(value)
-		}else{
-			fmt.Println("key does not exist")
-		}
 	case DeleteOperation:
 		kv.Delete(op.Key)
 	}
@@ -67,13 +52,32 @@ func (kv *KVStore) Delete(key string) {
 
 func main() {
 	kv := NewKVStore()
-	op := NewOperation(PutOperation, "name", "arnav")
-	kv.ApplyOperation(*op)
-	op = NewOperation(GetOperation, "name", "")
-	kv.ApplyOperation(*op)
-	op = NewOperation(DeleteOperation, "name", "")
-	kv.ApplyOperation(*op)
-	op = NewOperation(GetOperation, "name", "")
-	kv.ApplyOperation(*op)
+	// op := NewOperation(PutOperation, "name", "arnav")
 
+	op := Operation{
+		Type: PutOperation,
+		Key: "name",
+		Value: "arnav",
+	}
+	kv.ApplyOperation(op)
+
+	value, ok := kv.Get("name")
+	if ok{
+		fmt.Println(value)
+	}else{
+		fmt.Println("key does not exist")
+	}
+	op = Operation{
+		Type: DeleteOperation,
+		Key: "name",
+		Value: "",
+	}
+	kv.ApplyOperation(op)
+
+	value, ok = kv.Get("name")
+	if ok{
+		fmt.Println(value)
+	}else{
+		fmt.Println("key does not exist")
+	}
 }
