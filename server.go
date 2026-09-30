@@ -1,9 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"net"
-	"bufio"
+	"strings"
 )
 
 func main(){
@@ -27,7 +28,8 @@ func main(){
 
 	for scanner.Scan(){
 		request := scanner.Text()
-		fmt.Println("received",request)
+		parts := strings.Fields(request)
+		fmt.Println(parts)
 	}
 
 	if err := scanner.Err(); err != nil{
