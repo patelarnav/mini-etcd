@@ -14,6 +14,39 @@ func sendResponse(conn net.Conn, resp string){
 	}
 }
 
+func handlePutRequest(kv *KVStore, key string, value string) string{
+	op := Operation{
+		Type: PutOperation,
+		Key: key,
+		Value: value,
+	}
+
+	kv.ApplyOperation(op)
+	response := fmt.Sprintf("Put value %s of key %s\n",op.Key,op.Value)
+	return response
+}
+
+func handleDeleteRequest(kv *KVStore, key string) string{
+	op := Operation{
+		Type: DeleteOperation,
+		Key: key,
+	}
+	kv.ApplyOperation(op)
+	response := fmt.Sprintf("Deleted key %s\n",op.Key)
+	return response
+}
+
+func handleGetRequest(kv *KVStore, key string) string{
+	var response string
+	val, ok := kv.Get(key)
+	if ok{
+		response = fmt.Sprintf("value for key %s is %s\n",key,val)
+	} else {
+		response = fmt.Sprintf("value for key %s does not exist\n",key)
+	}
+	return response
+}
+
 func main(){
 	listener, err := net.Listen("tcp", ":8080")
 	if err != nil {
@@ -50,45 +83,24 @@ func main(){
 				sendResponse(conn,response)
 				continue
 			}
+			sendResponse(conn,handlePutRequest(kv,parts[1],parts[2]))
 
-			op := Operation{
-				Type: PutOperation,
-				Key: parts[1],
-				Value: parts[2],
-			}
-
-			kv.ApplyOperation(op)
-			response := fmt.Sprintf("Put value %s of key %s\n",parts[2],parts[1])
-			sendResponse(conn,response)
 		case "DELETE":
 			if len(parts) < 2{
 				response := "Invalid DELETE needs a key\n"
 				sendResponse(conn,response)
 				continue
 			}
-			op := Operation{
-				Type: DeleteOperation,
-				Key: parts[1],
-			}
-			kv.ApplyOperation(op)
-			response := fmt.Sprintf("Deleted key %s\n",parts[1])
-			sendResponse(conn,response)
+			sendResponse(conn,handleDeleteRequest(kv,parts[1]))
 		case "GET":
 			if len(parts) < 2{
 				response := "Invalid GET needs a key\n"
 				sendResponse(conn,response)
 				continue
 			}
-			val, ok := kv.Get(parts[1])
-			if ok{
-				response := fmt.Sprintf("value for key %s is %s\n", parts[1],val)
-				sendResponse(conn,response)
-			} else {
-				response := fmt.Sprintf("value for key %s does not exist\n",parts[1])
-				sendResponse(conn,response)
-			}
+			sendResponse(conn,handleGetRequest(kv,parts[1]))
 		default:
-			response := fmt.Sprintf("Unknown request type %s", request)
+			response := fmt.Sprintf("Unknown request type %s\n", request)
 			sendResponse(conn,response)
 		}
 
