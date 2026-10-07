@@ -22,7 +22,7 @@ func handlePutRequest(kv *KVStore, key string, value string) string{
 	}
 
 	kv.ApplyOperation(op)
-	response := fmt.Sprintf("Put value %s of key %s\n",op.Key,op.Value)
+	response := fmt.Sprintf("Put value %s of key %s\n",op.Value,op.Key)
 	return response
 }
 
