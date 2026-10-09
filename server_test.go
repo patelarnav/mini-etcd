@@ -2,6 +2,7 @@ package main
 
 import(
 	"testing"
+	"net"
 ) 
 
 func TestHandlePutRequest(t *testing.T){
@@ -74,4 +75,27 @@ func TestHandleDeleteRequest(t *testing.T){
 	if ok {
 		t.Error("Key didnt get deleted")
 	}
+}
+
+func TestSendResponse(t *testing.T){
+	clientConn, serverConn := net.Pipe()
+	defer clientConn.Close()
+	defer serverConn.Close()
+
+	response := "hello\n"
+	go sendResponse(serverConn,response)
+
+	buffer := make([]byte,100)
+
+	n,err := clientConn.Read(buffer)
+
+	if err != nil{
+		t.Fatalf("Error reading from connection: %q",err)
+	}
+	received := string(buffer[:n])
+
+	if received != response {
+		t.Errorf("Expected %q, Received %q",response,received)
+	}
+
 }
