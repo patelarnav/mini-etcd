@@ -129,7 +129,7 @@ func TestHandleConnction(t *testing.T) {
 	kv := NewKVStore()
 	go handleConnection(kv, serverConn)
 
-	_, err := clientConn.Write([]byte("PUT name sentinel\n"))
+	_, err := clientConn.Write([]byte("PUT name arnav patel\n"))
 
 	if err != nil {
 		t.Fatalf("Error sending request %q", err)
@@ -144,7 +144,7 @@ func TestHandleConnction(t *testing.T) {
 	}
 
 	received := string(buffer[:n])
-	expected := "Put value sentinel of key name\n"
+	expected := "Put value arnav patel of key name\n"
 
 	if received != expected {
 		t.Errorf("Expected %q, got %q", expected, received)
@@ -156,8 +156,8 @@ func TestHandleConnction(t *testing.T) {
 		t.Fatal("Expected key to exist after PUT")
 	}
 
-	if value != "sentinel" {
-		t.Errorf("Expected value %q, got %q", "sentinel", value)
+	if value != "arnav patel" {
+		t.Errorf("Expected value %q, got %q", "arnav patel", value)
 	}
 
 }
