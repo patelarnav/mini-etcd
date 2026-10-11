@@ -26,7 +26,7 @@ func TestHandlePutRequest(t *testing.T) {
 	}
 }
 
-func TestHandlePutRequestWithSpcaes(t *testing.T){
+func TestHandlePutRequestWithSpcaes(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
 	value := "arnav patel"
@@ -161,4 +161,3 @@ func TestHandleConnction(t *testing.T) {
 	}
 
 }
-

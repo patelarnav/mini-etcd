@@ -69,7 +69,7 @@ func handleConnection(kv *KVStore, conn net.Conn) {
 				continue
 			}
 			key := parts[1]
-			value := strings.Join(parts[2:]," ")
+			value := strings.Join(parts[2:], " ")
 			sendResponse(conn, handlePutRequest(kv, key, value))
 
 		case "DELETE":
@@ -99,7 +99,7 @@ func handleConnection(kv *KVStore, conn net.Conn) {
 
 }
 
-func main() {
+func server() {
 	listener, err := net.Listen("tcp", ":8080")
 	if err != nil {
 		panic(err)
@@ -115,7 +115,7 @@ func main() {
 			panic(err)
 		}
 
-		handleConnection(kv, conn)
+		go handleConnection(kv, conn)
 	}
 
 }
