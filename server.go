@@ -68,7 +68,9 @@ func handleConnection(kv *KVStore, conn net.Conn) {
 				sendResponse(conn, response)
 				continue
 			}
-			sendResponse(conn, handlePutRequest(kv, parts[1], parts[2]))
+			key := parts[1]
+			value := strings.Join(parts[2:]," ")
+			sendResponse(conn, handlePutRequest(kv, key, value))
 
 		case "DELETE":
 			if len(parts) < 2 {

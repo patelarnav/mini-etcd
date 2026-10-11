@@ -154,7 +154,7 @@ func TestConcurrencyKVStore(t *testing.T) {
 
 }
 
-func TestConcurrentPut(t *testing.T){
+func TestConcurrentPut(t *testing.T) {
 	kv := NewKVStore()
 	const numGoRoutines = 100
 	var wg sync.WaitGroup
@@ -174,23 +174,23 @@ func TestConcurrentPut(t *testing.T){
 
 	value, ok := kv.Get("shared-key")
 
-	if !ok{
+	if !ok {
 		t.Fatal("Shared-key should exist")
 	}
-	
-	if !strings.HasPrefix(value, "value-"){
-		t.Fatalf("Unexpected final value: %q",value)
+
+	if !strings.HasPrefix(value, "value-") {
+		t.Fatalf("Unexpected final value: %q", value)
 	}
 
-	suffix := strings.TrimPrefix(value,"value-")
+	suffix := strings.TrimPrefix(value, "value-")
 	n, err := strconv.Atoi(suffix)
 
-	if err != nil{
+	if err != nil {
 		t.Fatalf("Suffix of final value cant be parsed:%v. Error %q ", suffix, err)
 	}
 
-	if n<0 || n>=numGoRoutines{
-		t.Errorf("Value of suffix is out of range: %d",n)
+	if n < 0 || n >= numGoRoutines {
+		t.Errorf("Value of suffix is out of range: %d", n)
 	}
 	fmt.Println("Conc Put test finished")
 

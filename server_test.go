@@ -8,9 +8,9 @@ import (
 func TestHandlePutRequest(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
-	value := "sentinel"
+	value := "arnav"
 	response := handlePutRequest(kv, key, value)
-	expected := "Put value sentinel of key name\n"
+	expected := "Put value arnav of key name\n"
 	if response != expected {
 		t.Errorf("Expected %q Got %q", expected, response)
 	}
@@ -21,7 +21,28 @@ func TestHandlePutRequest(t *testing.T) {
 		t.Fatal("Expected key not found")
 	}
 
-	if val != "sentinel" {
+	if val != "arnav" {
+		t.Error("Expected value not found")
+	}
+}
+
+func TestHandlePutRequestWithSpcaes(t *testing.T){
+	kv := NewKVStore()
+	key := "name"
+	value := "arnav patel"
+	response := handlePutRequest(kv, key, value)
+	expected := "Put value arnav patel of key name\n"
+	if response != expected {
+		t.Errorf("Expected %q Got %q", expected, response)
+	}
+
+	val, ok := kv.Get(key)
+
+	if !ok {
+		t.Fatal("Expected key not found")
+	}
+
+	if val != "arnav patel" {
 		t.Error("Expected value not found")
 	}
 }
@@ -140,3 +161,4 @@ func TestHandleConnction(t *testing.T) {
 	}
 
 }
+
