@@ -8,7 +8,7 @@ import (
 )
 
 func sendResponse(conn net.Conn, resp string){
-	_, err := conn.Write([] byte(resp))
+	_, err := conn.Write([]byte(resp))
 	if err != nil{
 		panic(err)
 	}
@@ -47,22 +47,7 @@ func handleGetRequest(kv *KVStore, key string) string{
 	return response
 }
 
-func main(){
-	listener, err := net.Listen("tcp", ":8080")
-	if err != nil {
-		panic(err)
-	}
-	defer listener.Close()
-
-	fmt.Println("Server is listening on port 8080...")
-
-	kv := NewKVStore()
-	conn, err := listener.Accept()
-	if err != nil {
-		panic(err)
-	}
-	defer conn.Close()
-
+func handleConnection(kv *KVStore, conn net.Conn){
 	fmt.Println("Client connected:", conn.RemoteAddr())
 
 	scanner := bufio.NewScanner(conn)
@@ -107,7 +92,28 @@ func main(){
 	}
 
 	if err := scanner.Err(); err != nil{
+		fmt.Println("Error reading from connection:", err)
+	}
+
+}
+
+
+func main(){
+	listener, err := net.Listen("tcp", ":8080")
+	if err != nil {
 		panic(err)
 	}
+	defer listener.Close()
+
+	fmt.Println("Server is listening on port 8080...")
+
+	kv := NewKVStore()
+	conn, err := listener.Accept()
+	if err != nil {
+		panic(err)
+	}
+	defer conn.Close()
+
+	handleConnection(kv,conn)
 
 }

@@ -99,3 +99,46 @@ func TestSendResponse(t *testing.T){
 	}
 
 }
+
+func TestHandleConnction(t *testing.T){
+	clientConn, serverConn := net.Pipe()
+	defer clientConn.Close()
+	defer serverConn.Close()
+
+
+	kv := NewKVStore()
+	go handleConnection(kv, serverConn)
+
+
+	_,err := clientConn.Write([]byte("PUT name sentinel\n"))
+
+	if err != nil {
+		t.Fatalf("Error sending request %q",err)
+	}
+
+	buffer := make([]byte, 100)
+
+	n, err := clientConn.Read(buffer)
+	
+	if err != nil {
+		t.Fatalf("Error receiving request %q",err)
+	}
+
+	received := string(buffer[:n])
+	expected := "Put value sentinel of key name\n"
+
+	if received != expected {
+		t.Errorf("Expected %q, got %q",expected,received)
+	}
+
+	value, ok := kv.Get("name")
+
+	if !ok {
+		t.Fatal("Expected key to exist after PUT")
+	}
+
+	if value != "sentinel" {
+		t.Errorf("Expected value %q, got %q", "sentinel", value)
+	}
+
+}
