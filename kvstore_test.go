@@ -1,12 +1,16 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"sync"
+	"testing"
+)
 
 func TestPutandGet(t *testing.T) {
 	kv := NewKVStore()
 
 	kv.Put("name", "arnav")
-	
+
 	value, ok := kv.Get("name")
 
 	if !ok {
@@ -45,8 +49,8 @@ func TestApplyOperation(t *testing.T) {
 	kv := NewKVStore()
 
 	op := Operation{
-		Type: PutOperation,
-		Key: "name",
+		Type:  PutOperation,
+		Key:   "name",
 		Value: "arnav",
 	}
 
@@ -64,7 +68,7 @@ func TestApplyOperation(t *testing.T) {
 
 	op = Operation{
 		Type: DeleteOperation,
-		Key: "name",
+		Key:  "name",
 	}
 
 	kv.ApplyOperation(op)
@@ -76,19 +80,19 @@ func TestApplyOperation(t *testing.T) {
 	}
 }
 
-func TestUpdate(t *testing.T){
+func TestUpdate(t *testing.T) {
 	kv := NewKVStore()
-	
+
 	op := Operation{
-		Type: PutOperation,
-		Key: "name",
+		Type:  PutOperation,
+		Key:   "name",
 		Value: "arnav",
 	}
 	kv.ApplyOperation(op)
 
 	op = Operation{
-		Type: PutOperation,
-		Key: "name",
+		Type:  PutOperation,
+		Key:   "name",
 		Value: "john",
 	}
 	kv.ApplyOperation(op)
@@ -108,13 +112,42 @@ func TestUpdate(t *testing.T){
 	}
 }
 
-
 func TestGetNonExistentKey(t *testing.T) {
 	kv := NewKVStore()
-	
+
 	_, ok := kv.Get("nonexistent")
-	
+
 	if ok {
 		t.Error("Expected key to not exist")
 	}
+}
+
+func TestConcurrencyKVStore(t *testing.T) {
+	kv := NewKVStore()
+	const numGoRoutines = 100
+	var wg sync.WaitGroup
+	wg.Add(numGoRoutines)
+
+	for i := 0; i < numGoRoutines; i++ {
+		go func(i int) {
+			defer wg.Done()
+
+			key := fmt.Sprintf("key-%d", i)
+			value := fmt.Sprintf("value-%d", i)
+
+			kv.Put(key, value)
+
+			got, ok := kv.Get(key)
+
+			if !ok {
+				t.Errorf("Expected key %q to exist", key)
+				return
+			} else if got != value {
+				t.Errorf("Expected %q, got %q", value, got)
+			}
+		}(i)
+	}
+	wg.Wait()
+	fmt.Println("Conc test finished")
+
 }

@@ -1,18 +1,18 @@
 package main
 
-import(
-	"testing"
+import (
 	"net"
-) 
+	"testing"
+)
 
-func TestHandlePutRequest(t *testing.T){
+func TestHandlePutRequest(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
 	value := "sentinel"
 	response := handlePutRequest(kv, key, value)
 	expected := "Put value sentinel of key name\n"
-	if response != expected{
-		t.Errorf("Expected %q Got %q",expected,response)
+	if response != expected {
+		t.Errorf("Expected %q Got %q", expected, response)
 	}
 
 	val, ok := kv.Get(key)
@@ -26,32 +26,32 @@ func TestHandlePutRequest(t *testing.T){
 	}
 }
 
-func TestHandleGetRequest(t *testing.T){
+func TestHandleGetRequest(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
 	value := "sentinel"
 
-	kv.Put(key,value)
-	response := handleGetRequest(kv,key)
+	kv.Put(key, value)
+	response := handleGetRequest(kv, key)
 	expected := "value for key name is sentinel\n"
-	if response != expected{
-		t.Errorf("Expected %q Got %q",expected,response)
+	if response != expected {
+		t.Errorf("Expected %q Got %q", expected, response)
 	}
 
 	key = "notname"
-	response = handleGetRequest(kv,key)
+	response = handleGetRequest(kv, key)
 
 	expected = "value for key notname does not exist\n"
-	if response != expected{
-		t.Errorf("Expected %q Got %q",expected,response)
+	if response != expected {
+		t.Errorf("Expected %q Got %q", expected, response)
 	}
 }
 
-func TestHandleDeleteRequest(t *testing.T){
+func TestHandleDeleteRequest(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
 	value := "sentinel"
-	kv.Put(key,value)
+	kv.Put(key, value)
 
 	val, ok := kv.Get(key)
 
@@ -63,7 +63,7 @@ func TestHandleDeleteRequest(t *testing.T){
 		t.Fatal("Wrong value set for key")
 	}
 
-	response := handleDeleteRequest(kv,key)
+	response := handleDeleteRequest(kv, key)
 	expected := "Deleted key name\n"
 
 	if response != expected {
@@ -71,64 +71,62 @@ func TestHandleDeleteRequest(t *testing.T){
 	}
 
 	_, ok = kv.Get(key)
-	
+
 	if ok {
 		t.Error("Key didnt get deleted")
 	}
 }
 
-func TestSendResponse(t *testing.T){
+func TestSendResponse(t *testing.T) {
 	clientConn, serverConn := net.Pipe()
 	defer clientConn.Close()
 	defer serverConn.Close()
 
 	response := "hello\n"
-	go sendResponse(serverConn,response)
+	go sendResponse(serverConn, response)
 
-	buffer := make([]byte,100)
+	buffer := make([]byte, 100)
 
-	n,err := clientConn.Read(buffer)
+	n, err := clientConn.Read(buffer)
 
-	if err != nil{
-		t.Fatalf("Error reading from connection: %q",err)
+	if err != nil {
+		t.Fatalf("Error reading from connection: %q", err)
 	}
 	received := string(buffer[:n])
 
 	if received != response {
-		t.Errorf("Expected %q, Received %q",response,received)
+		t.Errorf("Expected %q, Received %q", response, received)
 	}
 
 }
 
-func TestHandleConnction(t *testing.T){
+func TestHandleConnction(t *testing.T) {
 	clientConn, serverConn := net.Pipe()
 	defer clientConn.Close()
 	defer serverConn.Close()
 
-
 	kv := NewKVStore()
 	go handleConnection(kv, serverConn)
 
-
-	_,err := clientConn.Write([]byte("PUT name sentinel\n"))
+	_, err := clientConn.Write([]byte("PUT name sentinel\n"))
 
 	if err != nil {
-		t.Fatalf("Error sending request %q",err)
+		t.Fatalf("Error sending request %q", err)
 	}
 
 	buffer := make([]byte, 100)
 
 	n, err := clientConn.Read(buffer)
-	
+
 	if err != nil {
-		t.Fatalf("Error receiving request %q",err)
+		t.Fatalf("Error receiving request %q", err)
 	}
 
 	received := string(buffer[:n])
 	expected := "Put value sentinel of key name\n"
 
 	if received != expected {
-		t.Errorf("Expected %q, got %q",expected,received)
+		t.Errorf("Expected %q, got %q", expected, received)
 	}
 
 	value, ok := kv.Get("name")
