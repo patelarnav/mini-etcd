@@ -1,8 +1,9 @@
 package main
 
 import (
-	"os"
+	"bufio"
 	"encoding/json"
+	"os"
 )
 
 type WAL struct {
@@ -27,12 +28,35 @@ func NewWAL(filename string) (*WAL, error) {
 
 func (wal *WAL) LogOperation(op Operation) error {
 	record, err := json.Marshal(op)
-	if err != nil{
+	if err != nil {
 		return err
 	}
 	record = append(record, '\n')
 	_, err = wal.file.Write(record)
 	return err
+}
+
+func (wal *WAL) Replay(kv *KVStore) error {
+	file, err := os.Open(wal.file.Name())
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+
+	for scanner.Scan() {
+		var op Operation
+
+		err := json.Unmarshal(scanner.Bytes(), &op)
+		if err != nil {
+			return err
+		}
+
+		kv.ApplyOperation(op)
+	}
+
+	return scanner.Err()
 }
 
 func (wal *WAL) Close() error {
