@@ -64,10 +64,6 @@ func TestWalReplay(t *testing.T) {
 		}
 	}
 
-	if err != nil {
-		t.Errorf("Error Writing Log %q", err)
-	}
-
 	if err := logfile.Close(); err != nil {
 		t.Errorf("Error closing logfile: %v", err)
 	}

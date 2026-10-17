@@ -7,9 +7,19 @@ import (
 
 func TestHandlePutRequest(t *testing.T) {
 	kv := NewKVStore()
+	filename := t.TempDir() + "/wal.log"
+	logfile, err := NewWAL(filename)
+	if err != nil {
+		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
+	}
+	defer logfile.Close()
 	key := "name"
 	value := "arnav"
-	response := handlePutRequest(kv, key, value)
+	response, err := handlePutRequest(kv, logfile, key, value)
+
+	if err != nil {
+		t.Fatalf("Error saving PUT operation, %q", err)
+	}
 	expected := "Put value arnav of key name\n"
 	if response != expected {
 		t.Errorf("Expected %q Got %q", expected, response)
@@ -30,7 +40,18 @@ func TestHandlePutRequestWithSpcaes(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
 	value := "arnav patel"
-	response := handlePutRequest(kv, key, value)
+	filename := t.TempDir() + "/wal.log"
+	logfile, err := NewWAL(filename)
+	if err != nil {
+		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
+	}
+	defer logfile.Close()
+	response, err := handlePutRequest(kv, logfile, key, value)
+
+	if err != nil {
+		t.Fatalf("Error saving PUT operation: %v", err)
+	}
+
 	expected := "Put value arnav patel of key name\n"
 	if response != expected {
 		t.Errorf("Expected %q Got %q", expected, response)
@@ -70,28 +91,30 @@ func TestHandleGetRequest(t *testing.T) {
 
 func TestHandleDeleteRequest(t *testing.T) {
 	kv := NewKVStore()
+	filename := t.TempDir() + "/wal.log"
+	logfile, err := NewWAL(filename)
+	if err != nil {
+		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
+	}
+	defer logfile.Close()
 	key := "name"
-	value := "sentinel"
-	kv.Put(key, value)
-
-	val, ok := kv.Get(key)
-
-	if !ok {
-		t.Fatal("The value for key couldnt be set")
+	value := "arnav patel"
+	if _, err := handlePutRequest(kv, logfile, key, value); err != nil {
+		t.Fatal(err)
 	}
 
-	if val != "sentinel" {
-		t.Fatal("Wrong value set for key")
+	response, err := handleDeleteRequest(kv, logfile, key)
+	if err != nil {
+		t.Fatalf("Error saving DELETE operation: %v", err)
 	}
 
-	response := handleDeleteRequest(kv, key)
 	expected := "Deleted key name\n"
 
 	if response != expected {
 		t.Errorf("Expected %q, got %q", expected, response)
 	}
 
-	_, ok = kv.Get(key)
+	_, ok := kv.Get(key)
 
 	if ok {
 		t.Error("Key didnt get deleted")
@@ -121,15 +144,22 @@ func TestSendResponse(t *testing.T) {
 
 }
 
-func TestHandleConnction(t *testing.T) {
+func TestHandleConnection(t *testing.T) {
 	clientConn, serverConn := net.Pipe()
 	defer clientConn.Close()
 	defer serverConn.Close()
 
 	kv := NewKVStore()
-	go handleConnection(kv, serverConn)
 
-	_, err := clientConn.Write([]byte("PUT name arnav patel\n"))
+	filename := t.TempDir() + "/wal.log"
+	logfile, err := NewWAL(filename)
+	if err != nil {
+		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
+	}
+	defer logfile.Close()
+	go handleConnection(kv, logfile, serverConn)
+
+	_, err = clientConn.Write([]byte("PUT name arnav patel\n"))
 
 	if err != nil {
 		t.Fatalf("Error sending request %q", err)

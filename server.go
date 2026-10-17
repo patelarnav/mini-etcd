@@ -14,26 +14,34 @@ func sendResponse(conn net.Conn, resp string) {
 	}
 }
 
-func handlePutRequest(kv *KVStore, key string, value string) string {
+func handlePutRequest(kv *KVStore, wal *WAL, key string, value string) (string, error) {
 	op := Operation{
 		Type:  PutOperation,
 		Key:   key,
 		Value: value,
 	}
 
+	if err := wal.LogOperation(op); err != nil {
+		return "", err
+	}
 	kv.ApplyOperation(op)
 	response := fmt.Sprintf("Put value %s of key %s\n", op.Value, op.Key)
-	return response
+	return response, nil
 }
 
-func handleDeleteRequest(kv *KVStore, key string) string {
+func handleDeleteRequest(kv *KVStore, wal *WAL, key string) (string, error) {
 	op := Operation{
 		Type: DeleteOperation,
 		Key:  key,
 	}
+
+	if err := wal.LogOperation(op); err != nil {
+		return "", err
+	}
+
 	kv.ApplyOperation(op)
 	response := fmt.Sprintf("Deleted key %s\n", op.Key)
-	return response
+	return response, nil
 }
 
 func handleGetRequest(kv *KVStore, key string) string {
@@ -47,7 +55,7 @@ func handleGetRequest(kv *KVStore, key string) string {
 	return response
 }
 
-func handleConnection(kv *KVStore, conn net.Conn) {
+func handleConnection(kv *KVStore, wal *WAL, conn net.Conn) {
 	defer conn.Close()
 	fmt.Println("Client connected:", conn.RemoteAddr())
 
@@ -70,7 +78,12 @@ func handleConnection(kv *KVStore, conn net.Conn) {
 			}
 			key := parts[1]
 			value := strings.Join(parts[2:], " ")
-			sendResponse(conn, handlePutRequest(kv, key, value))
+			response, err := handlePutRequest(kv, wal, key, value)
+			if err != nil {
+				sendResponse(conn, "Error saving PUT operation\n")
+				continue
+			}
+			sendResponse(conn, response)
 
 		case "DELETE":
 			if len(parts) < 2 {
@@ -78,7 +91,13 @@ func handleConnection(kv *KVStore, conn net.Conn) {
 				sendResponse(conn, response)
 				continue
 			}
-			sendResponse(conn, handleDeleteRequest(kv, parts[1]))
+			key := parts[1]
+			response, err := handleDeleteRequest(kv, wal, key)
+			if err != nil {
+				sendResponse(conn, "Error saving DELETE operation\n")
+				continue
+			}
+			sendResponse(conn, response)
 		case "GET":
 			if len(parts) < 2 {
 				response := "Invalid GET needs a key\n"
@@ -109,13 +128,26 @@ func server() {
 	fmt.Println("Server is listening on port 8080...")
 
 	kv := NewKVStore()
+
+	wal, err := NewWAL("wal.log")
+
+	if err != nil {
+		panic(err)
+	}
+
+	defer wal.Close()
+
+	if err := wal.Replay(kv); err != nil {
+		panic(err)
+	}
+
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
 			panic(err)
 		}
 
-		go handleConnection(kv, conn)
+		go handleConnection(kv, wal, conn)
 	}
 
 }
