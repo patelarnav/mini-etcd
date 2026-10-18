@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 )
 
 func sendResponse(conn net.Conn, resp string) {
@@ -14,13 +15,15 @@ func sendResponse(conn net.Conn, resp string) {
 	}
 }
 
-func handlePutRequest(kv *KVStore, wal *WAL, key string, value string) (string, error) {
+func handlePutRequest(kv *KVStore, wal *WAL, key string, value string, writeMu *sync.Mutex) (string, error) {
 	op := Operation{
 		Type:  PutOperation,
 		Key:   key,
 		Value: value,
 	}
 
+	writeMu.Lock()
+	defer writeMu.Unlock()
 	if err := wal.LogOperation(op); err != nil {
 		return "", err
 	}
@@ -29,12 +32,14 @@ func handlePutRequest(kv *KVStore, wal *WAL, key string, value string) (string, 
 	return response, nil
 }
 
-func handleDeleteRequest(kv *KVStore, wal *WAL, key string) (string, error) {
+func handleDeleteRequest(kv *KVStore, wal *WAL, key string, writeMu *sync.Mutex) (string, error) {
 	op := Operation{
 		Type: DeleteOperation,
 		Key:  key,
 	}
 
+	writeMu.Lock()
+	defer writeMu.Unlock()
 	if err := wal.LogOperation(op); err != nil {
 		return "", err
 	}
@@ -55,7 +60,7 @@ func handleGetRequest(kv *KVStore, key string) string {
 	return response
 }
 
-func handleConnection(kv *KVStore, wal *WAL, conn net.Conn) {
+func handleConnection(kv *KVStore, wal *WAL, conn net.Conn, writeMu *sync.Mutex) {
 	defer conn.Close()
 	fmt.Println("Client connected:", conn.RemoteAddr())
 
@@ -78,7 +83,7 @@ func handleConnection(kv *KVStore, wal *WAL, conn net.Conn) {
 			}
 			key := parts[1]
 			value := strings.Join(parts[2:], " ")
-			response, err := handlePutRequest(kv, wal, key, value)
+			response, err := handlePutRequest(kv, wal, key, value, writeMu)
 			if err != nil {
 				sendResponse(conn, "Error saving PUT operation\n")
 				continue
@@ -92,7 +97,7 @@ func handleConnection(kv *KVStore, wal *WAL, conn net.Conn) {
 				continue
 			}
 			key := parts[1]
-			response, err := handleDeleteRequest(kv, wal, key)
+			response, err := handleDeleteRequest(kv, wal, key, writeMu)
 			if err != nil {
 				sendResponse(conn, "Error saving DELETE operation\n")
 				continue
@@ -141,13 +146,14 @@ func server() {
 		panic(err)
 	}
 
+	var writeMu sync.Mutex
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
 			panic(err)
 		}
 
-		go handleConnection(kv, wal, conn)
+		go handleConnection(kv, wal, conn, &writeMu)
 	}
 
 }

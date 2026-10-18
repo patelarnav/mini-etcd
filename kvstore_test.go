@@ -130,7 +130,7 @@ func TestConcurrencyKVStore(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(numGoRoutines)
 
-	for i := 0; i < numGoRoutines; i++ {
+	for i := range numGoRoutines {
 		go func(i int) {
 			defer wg.Done()
 
@@ -150,7 +150,7 @@ func TestConcurrencyKVStore(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	fmt.Println("Conc test finished")
+	fmt.Println("Conc KVStore test finished")
 
 }
 

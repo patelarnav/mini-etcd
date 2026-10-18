@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"net"
+	"sync"
 	"testing"
 )
 
@@ -13,9 +15,10 @@ func TestHandlePutRequest(t *testing.T) {
 		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
 	}
 	defer logfile.Close()
+	var writeMu sync.Mutex
 	key := "name"
 	value := "arnav"
-	response, err := handlePutRequest(kv, logfile, key, value)
+	response, err := handlePutRequest(kv, logfile, key, value, &writeMu)
 
 	if err != nil {
 		t.Fatalf("Error saving PUT operation, %q", err)
@@ -46,7 +49,8 @@ func TestHandlePutRequestWithSpcaes(t *testing.T) {
 		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
 	}
 	defer logfile.Close()
-	response, err := handlePutRequest(kv, logfile, key, value)
+	var writeMu sync.Mutex
+	response, err := handlePutRequest(kv, logfile, key, value, &writeMu)
 
 	if err != nil {
 		t.Fatalf("Error saving PUT operation: %v", err)
@@ -93,17 +97,18 @@ func TestHandleDeleteRequest(t *testing.T) {
 	kv := NewKVStore()
 	filename := t.TempDir() + "/wal.log"
 	logfile, err := NewWAL(filename)
+	var writeMu sync.Mutex
 	if err != nil {
 		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
 	}
 	defer logfile.Close()
 	key := "name"
 	value := "arnav patel"
-	if _, err := handlePutRequest(kv, logfile, key, value); err != nil {
+	if _, err := handlePutRequest(kv, logfile, key, value, &writeMu); err != nil {
 		t.Fatal(err)
 	}
 
-	response, err := handleDeleteRequest(kv, logfile, key)
+	response, err := handleDeleteRequest(kv, logfile, key, &writeMu)
 	if err != nil {
 		t.Fatalf("Error saving DELETE operation: %v", err)
 	}
@@ -157,7 +162,8 @@ func TestHandleConnection(t *testing.T) {
 		t.Fatalf("Could not initialise logfile %s, %v", filename, err)
 	}
 	defer logfile.Close()
-	go handleConnection(kv, logfile, serverConn)
+	var writeMu sync.Mutex
+	go handleConnection(kv, logfile, serverConn, &writeMu)
 
 	_, err = clientConn.Write([]byte("PUT name arnav patel\n"))
 
@@ -190,4 +196,70 @@ func TestHandleConnection(t *testing.T) {
 		t.Errorf("Expected value %q, got %q", "arnav patel", value)
 	}
 
+}
+
+func TestConcurrentPuts(t *testing.T) {
+
+	kv := NewKVStore()
+	filename := t.TempDir() + "/wal.log"
+	logfile, err := NewWAL(filename)
+	if err != nil {
+		t.Fatalf("Could not initialise logfile %s, %q", filename, err)
+	}
+	defer logfile.Close()
+	var writeMu sync.Mutex
+
+	const numGoRoutines = 100
+	var wg sync.WaitGroup
+	wg.Add(numGoRoutines)
+
+	for i := range numGoRoutines {
+		go func(i int) {
+			defer wg.Done()
+
+			n := i / 10
+			key := fmt.Sprintf("key-%d", n)
+			value := fmt.Sprintf("value-%d", i)
+			response, err := handlePutRequest(kv, logfile, key, value, &writeMu)
+			if err != nil {
+				t.Errorf("Sequence %d,Error saving PUT operation, %q", i, err)
+			}
+
+			expected := fmt.Sprintf("Put value value-%d of key key-%d\n", i, n)
+			if response != expected {
+				t.Errorf("Expected %q Got %q", expected, response)
+			}
+
+		}(i)
+	}
+	wg.Wait()
+
+	testKV := NewKVStore()
+
+	if err = logfile.Replay(testKV); err != nil {
+		t.Fatalf("Failed to replay logs on New map, %q", err)
+	}
+
+	noKeys := numGoRoutines / 10
+	for i := range noKeys {
+		key := fmt.Sprintf("key-%d", i)
+		value, exists := kv.Get(key)
+
+		if !exists {
+			t.Errorf("Value for key %q doesnt exist in the original store, should exist.", key)
+			continue
+		}
+		testValue, ok := testKV.Get(key)
+
+		if !ok {
+			t.Errorf("Value for key %q not found, should exist", key)
+			continue
+		}
+
+		if value != testValue {
+			t.Errorf("Incorrect value for key %q, got %q, expected %q", key, testValue, value)
+		}
+	}
+
+	fmt.Println("Conc Server test finished")
 }
