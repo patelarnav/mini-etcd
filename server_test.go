@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestHandlePutRequest(t *testing.T) {
@@ -163,7 +165,8 @@ func TestHandleConnection(t *testing.T) {
 	}
 	defer logfile.Close()
 	var writeMu sync.Mutex
-	go handleConnection(kv, logfile, serverConn, &writeMu)
+	ct := NewConnectionTracker()
+	go handleConnection(kv, logfile, serverConn, ct, &writeMu)
 
 	_, err = clientConn.Write([]byte("PUT name arnav patel\n"))
 
@@ -262,4 +265,30 @@ func TestConcurrentPuts(t *testing.T) {
 	}
 
 	fmt.Println("Conc Server test finished")
+}
+
+func TestListenerShutdown(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+
+	go func() {
+		done <- serve(ctx, listener, t.TempDir()+"/wal.log")
+	}()
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve returned unexpected error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("serve did not stop after cancellation")
+	}
 }

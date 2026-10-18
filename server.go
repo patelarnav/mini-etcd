@@ -2,11 +2,47 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"net"
 	"strings"
 	"sync"
 )
+
+type connectionTracker struct {
+	mu    sync.Mutex
+	conns map[net.Conn]struct{}
+}
+
+func NewConnectionTracker() *connectionTracker {
+	return &connectionTracker{
+		conns: make(map[net.Conn]struct{}),
+	}
+}
+
+func (ct *connectionTracker) Add(conn net.Conn) {
+	ct.mu.Lock()
+	defer ct.mu.Unlock()
+
+	ct.conns[conn] = struct{}{}
+}
+
+func (ct *connectionTracker) Remove(conn net.Conn) {
+	ct.mu.Lock()
+	defer ct.mu.Unlock()
+
+	delete(ct.conns, conn)
+}
+
+func (ct *connectionTracker) closeAll() {
+	ct.mu.Lock()
+	defer ct.mu.Unlock()
+
+	for conn := range ct.conns {
+		ct.Remove(conn)
+		conn.Close()
+	}
+}
 
 func sendResponse(conn net.Conn, resp string) {
 	_, err := conn.Write([]byte(resp))
@@ -60,8 +96,12 @@ func handleGetRequest(kv *KVStore, key string) string {
 	return response
 }
 
-func handleConnection(kv *KVStore, wal *WAL, conn net.Conn, writeMu *sync.Mutex) {
-	defer conn.Close()
+func handleConnection(kv *KVStore, wal *WAL, conn net.Conn, ct *connectionTracker, writeMu *sync.Mutex) {
+	defer func() {
+		ct.Remove(conn)
+		conn.Close()
+	}()
+
 	fmt.Println("Client connected:", conn.RemoteAddr())
 
 	scanner := bufio.NewScanner(conn)
@@ -123,37 +163,44 @@ func handleConnection(kv *KVStore, wal *WAL, conn net.Conn, writeMu *sync.Mutex)
 
 }
 
-func server() {
-	listener, err := net.Listen("tcp", ":8080")
-	if err != nil {
-		panic(err)
-	}
-	defer listener.Close()
-
-	fmt.Println("Server is listening on port 8080...")
+func serve(ctx context.Context, listener net.Listener, filename string) error {
+	go func() {
+		<-ctx.Done()
+		listener.Close()
+	}()
 
 	kv := NewKVStore()
 
-	wal, err := NewWAL("wal.log")
+	wal, err := NewWAL(filename)
 
 	if err != nil {
-		panic(err)
+		return err
 	}
 
 	defer wal.Close()
 
+	ct := NewConnectionTracker()
 	if err := wal.Replay(kv); err != nil {
-		panic(err)
+		return err
 	}
 
 	var writeMu sync.Mutex
+	var handlers sync.WaitGroup
 	for {
 		conn, err := listener.Accept()
+
 		if err != nil {
-			panic(err)
+			if ctx.Err() != nil {
+				break
+			}
+			return err
 		}
 
-		go handleConnection(kv, wal, conn, &writeMu)
-	}
+		handlers.Go(func() {
+			handleConnection(kv, wal, conn, ct, &writeMu)
+		})
 
+	}
+	handlers.Wait()
+	return nil
 }
