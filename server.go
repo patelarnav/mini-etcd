@@ -12,6 +12,7 @@ import (
 type connectionTracker struct {
 	mu    sync.Mutex
 	conns map[net.Conn]struct{}
+	closing bool
 }
 
 func NewConnectionTracker() *connectionTracker {
@@ -20,11 +21,16 @@ func NewConnectionTracker() *connectionTracker {
 	}
 }
 
-func (ct *connectionTracker) Add(conn net.Conn) {
+func (ct *connectionTracker) Add(conn net.Conn) bool {
 	ct.mu.Lock()
 	defer ct.mu.Unlock()
 
+	if ct.closing {
+        conn.Close()
+        return false
+    }
 	ct.conns[conn] = struct{}{}
+	return true
 }
 
 func (ct *connectionTracker) Remove(conn net.Conn) {
@@ -38,6 +44,7 @@ func (ct *connectionTracker) closeAll() {
 	ct.mu.Lock()
 	defer ct.mu.Unlock()
 
+	ct.closing = true
 	for conn := range ct.conns {
 		ct.Remove(conn)
 		conn.Close()
@@ -164,9 +171,11 @@ func handleConnection(kv *KVStore, wal *WAL, conn net.Conn, ct *connectionTracke
 }
 
 func serve(ctx context.Context, listener net.Listener, filename string) error {
+	ct := NewConnectionTracker()
 	go func() {
 		<-ctx.Done()
 		listener.Close()
+		ct.closeAll()
 	}()
 
 	kv := NewKVStore()
@@ -179,7 +188,6 @@ func serve(ctx context.Context, listener net.Listener, filename string) error {
 
 	defer wal.Close()
 
-	ct := NewConnectionTracker()
 	if err := wal.Replay(kv); err != nil {
 		return err
 	}
@@ -196,6 +204,10 @@ func serve(ctx context.Context, listener net.Listener, filename string) error {
 			return err
 		}
 
+		if !ct.Add(conn){
+			continue
+		}
+		
 		handlers.Go(func() {
 			handleConnection(kv, wal, conn, ct, &writeMu)
 		})
