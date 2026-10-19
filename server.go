@@ -207,7 +207,8 @@ func serve(ctx context.Context, listener net.Listener, filename string) error {
 			if ctx.Err() != nil {
 				break
 			}
-			return err
+			fmt.Printf("%v disconnected,Unexpected accept error: %v\n", conn, err)
+			break
 		}
 
 		if !ct.Add(conn) {
