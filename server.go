@@ -10,8 +10,8 @@ import (
 )
 
 type connectionTracker struct {
-	mu    sync.Mutex
-	conns map[net.Conn]struct{}
+	mu      sync.Mutex
+	conns   map[net.Conn]struct{}
 	closing bool
 }
 
@@ -26,9 +26,9 @@ func (ct *connectionTracker) Add(conn net.Conn) bool {
 	defer ct.mu.Unlock()
 
 	if ct.closing {
-        conn.Close()
-        return false
-    }
+		conn.Close()
+		return false
+	}
 	ct.conns[conn] = struct{}{}
 	return true
 }
@@ -46,16 +46,14 @@ func (ct *connectionTracker) closeAll() {
 
 	ct.closing = true
 	for conn := range ct.conns {
-		ct.Remove(conn)
 		conn.Close()
+		delete(ct.conns, conn)
 	}
 }
 
-func sendResponse(conn net.Conn, resp string) {
+func sendResponse(conn net.Conn, resp string) error {
 	_, err := conn.Write([]byte(resp))
-	if err != nil {
-		panic(err)
-	}
+	return err
 }
 
 func handlePutRequest(kv *KVStore, wal *WAL, key string, value string, writeMu *sync.Mutex) (string, error) {
@@ -171,11 +169,19 @@ func handleConnection(kv *KVStore, wal *WAL, conn net.Conn, ct *connectionTracke
 }
 
 func serve(ctx context.Context, listener net.Listener, filename string) error {
+	serveDone := make(chan struct{})
+	defer close(serveDone)
+	defer listener.Close()
 	ct := NewConnectionTracker()
 	go func() {
-		<-ctx.Done()
-		listener.Close()
-		ct.closeAll()
+		select {
+		case <-ctx.Done():
+			listener.Close()
+			ct.closeAll()
+		case <-serveDone:
+			return
+		}
+
 	}()
 
 	kv := NewKVStore()
@@ -204,10 +210,10 @@ func serve(ctx context.Context, listener net.Listener, filename string) error {
 			return err
 		}
 
-		if !ct.Add(conn){
+		if !ct.Add(conn) {
 			continue
 		}
-		
+
 		handlers.Go(func() {
 			handleConnection(kv, wal, conn, ct, &writeMu)
 		})

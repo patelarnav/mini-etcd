@@ -77,11 +77,11 @@ func TestHandlePutRequestWithSpcaes(t *testing.T) {
 func TestHandleGetRequest(t *testing.T) {
 	kv := NewKVStore()
 	key := "name"
-	value := "sentinel"
+	value := "arnav"
 
 	kv.Put(key, value)
 	response := handleGetRequest(kv, key)
-	expected := "value for key name is sentinel\n"
+	expected := "value for key name is arnav\n"
 	if response != expected {
 		t.Errorf("Expected %q Got %q", expected, response)
 	}
@@ -267,7 +267,7 @@ func TestConcurrentPuts(t *testing.T) {
 	fmt.Println("Conc Server test finished")
 }
 
-func TestListenerShutdown(t *testing.T) {
+func TestShutdown(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -282,6 +282,39 @@ func TestListenerShutdown(t *testing.T) {
 		done <- serve(ctx, listener, t.TempDir()+"/wal.log")
 	}()
 
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve returned unexpected error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("serve did not stop after cancellation")
+	}
+}
+
+func TestShutdownWithActiveConnection(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+
+	go func() {
+		done <- serve(ctx, listener, t.TempDir()+"/wal.log")
+	}()
+
+	conn, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatalf("Error making connection, %q", err)
+	}
+	defer conn.Close()
+
+	time.Sleep(50 * time.Millisecond)
 	cancel()
 	select {
 	case err := <-done:
