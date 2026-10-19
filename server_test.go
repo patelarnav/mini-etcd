@@ -315,21 +315,21 @@ func TestShutdownWithActiveConnection(t *testing.T) {
 	}
 	defer conn.Close()
 
-	if _, err := conn.Write([]byte("PUT name arnav\n")); err != nil{
+	if _, err := conn.Write([]byte("PUT name arnav\n")); err != nil {
 		t.Fatalf("Error sending request: %v", err)
 	}
 
-	if err := conn.SetReadDeadline(time.Now().Add(2*time.Second)); err != nil{
+	if err := conn.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 
 	response, err := bufio.NewReader(conn).ReadString('\n')
 
-	if err != nil{
+	if err != nil {
 		t.Fatalf("Error reading response: %v", err)
 	}
 
-	if response != "Put value arnav of key name\n"{
+	if response != "Put value arnav of key name\n" {
 		t.Fatalf("Unexpected response; %q", response)
 	}
 
