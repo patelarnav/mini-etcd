@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"net"
@@ -303,9 +304,9 @@ func TestShutdownWithActiveConnection(t *testing.T) {
 	defer cancel()
 
 	done := make(chan error, 1)
-
+	filename := t.TempDir() + "/wal.log"
 	go func() {
-		done <- serve(ctx, listener, t.TempDir()+"/wal.log")
+		done <- serve(ctx, listener, filename)
 	}()
 
 	conn, err := net.Dial("tcp", listener.Addr().String())
@@ -314,7 +315,24 @@ func TestShutdownWithActiveConnection(t *testing.T) {
 	}
 	defer conn.Close()
 
-	time.Sleep(50 * time.Millisecond)
+	if _, err := conn.Write([]byte("PUT name arnav\n")); err != nil{
+		t.Fatalf("Error sending request: %v", err)
+	}
+
+	if err := conn.SetReadDeadline(time.Now().Add(2*time.Second)); err != nil{
+		t.Fatal(err)
+	}
+
+	response, err := bufio.NewReader(conn).ReadString('\n')
+
+	if err != nil{
+		t.Fatalf("Error reading response: %v", err)
+	}
+
+	if response != "Put value arnav of key name\n"{
+		t.Fatalf("Unexpected response; %q", response)
+	}
+
 	cancel()
 	select {
 	case err := <-done:
