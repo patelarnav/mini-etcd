@@ -33,7 +33,10 @@ func (wal *WAL) LogOperation(op Operation) error {
 	}
 	record = append(record, '\n')
 	_, err = wal.file.Write(record)
-	return err
+	if err != nil{
+		return err
+	}
+	return wal.file.Sync()
 }
 
 func (wal *WAL) Replay(kv *KVStore) error {
