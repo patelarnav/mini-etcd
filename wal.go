@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"os"
 )
@@ -40,13 +41,24 @@ func (wal *WAL) LogOperation(op Operation) error {
 }
 
 func (wal *WAL) Replay(kv *KVStore) error {
-	file, err := os.Open(wal.file.Name())
+	data, err := os.ReadFile(wal.file.Name())
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	lastNewLine := bytes.LastIndexByte(data,'\n')
+	validLen := lastNewLine +1
 
-	scanner := bufio.NewScanner(file)
+	if validLen < len(data){
+		if err := wal.file.Truncate(int64(validLen)); err != nil{
+			return err
+		}
+
+		if err := wal.file.Sync(); err != nil{
+			return err
+		}
+	}
+
+	scanner := bufio.NewScanner(bytes.NewReader(data[:validLen]))
 
 	for scanner.Scan() {
 		var op Operation
