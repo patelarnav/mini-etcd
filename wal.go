@@ -34,7 +34,7 @@ func (wal *WAL) LogOperation(op Operation) error {
 	}
 	record = append(record, '\n')
 	_, err = wal.file.Write(record)
-	if err != nil{
+	if err != nil {
 		return err
 	}
 	return wal.file.Sync()
@@ -45,15 +45,15 @@ func (wal *WAL) Replay(kv *KVStore) error {
 	if err != nil {
 		return err
 	}
-	lastNewLine := bytes.LastIndexByte(data,'\n')
-	validLen := lastNewLine +1
+	lastNewLine := bytes.LastIndexByte(data, '\n')
+	validLen := lastNewLine + 1
 
-	if validLen < len(data){
-		if err := wal.file.Truncate(int64(validLen)); err != nil{
+	if validLen < len(data) {
+		if err := wal.file.Truncate(int64(validLen)); err != nil {
 			return err
 		}
 
-		if err := wal.file.Sync(); err != nil{
+		if err := wal.file.Sync(); err != nil {
 			return err
 		}
 	}
